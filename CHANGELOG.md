@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `scripts/push-latest.sh` (the **Push To LATEST release** launcher) copies the current GitHub release onto the release named LATEST: the same commit, notes, and files. It asks before replacing LATEST, leaves the version release marked Latest, and does nothing when LATEST already matches.
+
 ### Planned
 - Per-launcher icons (auto + custom).
 

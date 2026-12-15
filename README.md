@@ -211,7 +211,7 @@ Every action is pinned to a full commit ID, with its version in a comment, so a 
 
 ### Downloads
 
-Each GitHub Release has the Windows executable, the Linux one-file program, `LICENSE`, and `THIRD-PARTY-NOTICES.txt`. There is no published Mac build. Mac users clone the repo and run `./scripts/build-mac.sh`. An Apple Developer ID signature is required before a Mac download can open without an extra approval, and this project does not have one.
+Each GitHub Release has the Windows executable, the Linux one-file program, `LICENSE`, and `THIRD-PARTY-NOTICES.txt`. The release named LATEST is a copy of the current one. `scripts/push-latest.sh` (the **Push To LATEST release** launcher) refreshes it, and the version release stays the one GitHub marks Latest. There is no published Mac build. Mac users clone the repo and run `./scripts/build-mac.sh`. An Apple Developer ID signature is required before a Mac download can open without an extra approval, and this project does not have one.
 
 The bundled app still stores config in the user config directory above.
 
