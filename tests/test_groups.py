@@ -402,13 +402,14 @@ def test_arrow_menu_puts_group_actions_above_exit(qapp, qtbot):
         "Schedules",
     ]
     assert labels[5:8] == ["Execute Groups", "Container Groups", "---"]
-    assert labels[-8:] == [
+    assert labels[-9:] == [
         "---",
         "Opacity",
         "Decay rate",
         "---",
         "Color Schemes",
         "---",
+        "Update Version",
         "Help",
         "Exit",
     ]

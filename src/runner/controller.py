@@ -25,10 +25,13 @@ and it fades out a moment after the pointer leaves both it and that row.
 from __future__ import annotations
 
 import sys
+import threading
+from pathlib import Path
 
-from PySide6.QtCore import QPoint, QRect, QTimer
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QObject, QPoint, QRect, QTimer, Signal
+from PySide6.QtWidgets import QApplication, QMessageBox
 
+from . import __version__
 from .api import RunnerApi, is_write
 from .config import (
     DEFAULT_TRIGGER_HEIGHT,
@@ -53,11 +56,24 @@ from .popup_coordinator import (
 )
 from .schedule import execute_groups, scheduled_groups
 from .scheduler import Scheduler
+from .self_update import (
+    LatestRelease,
+    ReleaseFile,
+    UpdateError,
+    download_release_file,
+    fetch_latest,
+    file_for_this_computer,
+    install_destination,
+    is_behind,
+    start_replace,
+    up_to_date_line,
+)
 from .tray import create_tray, tray_icon
 from .ui.dropdown import DropdownPanel, LockedPairMotion
 from .ui.greeting import StartupGreeting, clamp_trigger_to_screen, ensure_visible_trigger_size
 from .ui.help_dialog import HelpWindow
 from .ui.stay_on_top import on_dialog_open
+from .ui.stay_on_top import question as stay_on_top_question
 from .ui.stay_on_top import warning as stay_on_top_warning
 from .ui.theme import use
 from .ui.trigger import TriggerWidget, clamp_decay_ms, clamp_opacity_percent
@@ -83,6 +99,13 @@ __all__ = [
     "fill_main_dropdown",
     "tray_icon",
 ]
+
+
+class _UpdateBus(QObject):
+    """Carries a background check or download back to the window thread."""
+
+    checked = Signal(object)
+    installed = Signal(object)
 
 
 class RunnerController:
@@ -196,6 +219,10 @@ class RunnerController:
 
         self.greeting = StartupGreeting()
         self.greeting.set_avoid(lambda: [panel.frameGeometry() for panel in self._open_lists()])
+        self._update_bus = _UpdateBus()
+        self._update_bus.checked.connect(self._on_update_checked)
+        self._update_bus.installed.connect(self._on_update_installed)
+        self._update_running = False
         fill_main_dropdown(self.dropdown, cfg)
 
     def _place_trigger_on_start(self) -> None:
@@ -294,6 +321,7 @@ class RunnerController:
         trigger.request_manage.connect(self.show_manager_dialog)
         trigger.request_reset.connect(self.reset_position_and_size)
         trigger.request_help.connect(self.show_help)
+        trigger.request_update_version.connect(self._on_update_version)
         trigger.request_exit.connect(self.app.quit)
         trigger.request_add_group.connect(lambda: self.show_group_dialog())
         trigger.request_manage_groups.connect(self.show_group_manager)
@@ -705,6 +733,103 @@ class RunnerController:
 
     def show_help(self) -> None:
         self.dialogs.show_help()
+
+    def _on_update_version(self) -> None:
+        """Compare this copy with the LATEST release, then offer to install it."""
+        if self._update_running:
+            return
+        self._update_running = True
+
+        def work() -> None:
+            try:
+                release = fetch_latest()
+            except Exception as exc:
+                self._emit(self._update_bus.checked, exc)
+                return
+            self._emit(self._update_bus.checked, release)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_update_checked(self, result: object) -> None:
+        self._update_running = False
+        if not isinstance(result, LatestRelease):
+            stay_on_top_warning(
+                self.trigger, "Update Version", "Could not check the latest release."
+            )
+            return
+        try:
+            behind = is_behind(__version__, result.version)
+        except UpdateError:
+            stay_on_top_warning(
+                self.trigger, "Update Version", "Could not check the latest release."
+            )
+            return
+        if not behind:
+            self.greeting.show_again(
+                self.trigger,
+                lines=(up_to_date_line(__version__, result.version),),
+                even_under_pointer=True,
+            )
+            self._keep_arrow_on_top()
+            return
+        answer = stay_on_top_question(
+            self.trigger,
+            "Update Version",
+            "Update Version?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        chosen = file_for_this_computer(result)
+        if chosen is None:
+            stay_on_top_warning(
+                self.trigger,
+                "Update Version",
+                "The latest release has no download for this computer.",
+            )
+            return
+        destination = install_destination()
+        if destination is None:
+            stay_on_top_warning(
+                self.trigger,
+                "Update Version",
+                "Runner is running from source, so it cannot replace itself.",
+            )
+            return
+        self._begin_install(chosen, destination)
+
+    def _begin_install(self, chosen: ReleaseFile, destination: Path) -> None:
+        self._update_running = True
+
+        def work() -> None:
+            try:
+                downloaded = download_release_file(chosen)
+                start_replace(downloaded, destination)
+            except Exception as exc:
+                self._emit(self._update_bus.installed, exc)
+                return
+            self._emit(self._update_bus.installed, None)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _on_update_installed(self, error: object) -> None:
+        self._update_running = False
+        if error is None:
+            self.app.quit()
+            return
+        if isinstance(error, UpdateError):
+            text = str(error)
+        else:
+            text = "Could not install the latest release."
+        stay_on_top_warning(self.trigger, "Update Version", text)
+
+    @staticmethod
+    def _emit(signal, value: object) -> None:
+        """Deliver value to the window thread. Ignore it if Runner already quit."""
+        try:
+            signal.emit(value)
+        except RuntimeError:
+            return
 
     def _report_load_problems(self) -> None:
         self.dialogs.report_load_problems()

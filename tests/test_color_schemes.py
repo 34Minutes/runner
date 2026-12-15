@@ -92,13 +92,14 @@ def test_color_schemes_item_sits_above_exit_on_the_arrow_menu(qapp, qtbot):
         for action in menu.actions()
         if action.isSeparator() or action.text()
     ]
-    assert labels[-8:] == [
+    assert labels[-9:] == [
         "---",
         "Opacity",
         "Decay rate",
         "---",
         "Color Schemes",
         "---",
+        "Update Version",
         "Help",
         "Exit",
     ]

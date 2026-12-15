@@ -275,6 +275,45 @@ def test_hover_or_click_hides_the_border_until_restart(qapp, qtbot, monkeypatch)
         greeting.shutdown()
 
 
+def test_an_up_to_date_message_fades_like_the_greeting(qapp, qtbot, monkeypatch):
+    """A still pointer does not dismiss it. Hovering or clicking the arrow does."""
+    trigger = _shown_trigger(qtbot, 360, 240)
+    middle = trigger.mapToGlobal(QPoint(trigger.width() // 2, trigger.height() // 2))
+    _pointer_at(monkeypatch, middle)
+    greeting = StartupGreeting()
+    try:
+        greeting.show_again(
+            trigger,
+            lines=("This version is the latest",),
+            even_under_pointer=True,
+        )
+        QApplication.processEvents()
+        assert greeting.bubble._lines == ("This version is the latest",)
+        assert greeting.bubble.isVisible() is True
+        assert greeting.border.isVisible() is True
+        assert trigger._greeting_highlight is True
+
+        QApplication.sendEvent(trigger, QEvent(QEvent.Type.Enter))
+        assert greeting.dismissed is False
+        assert greeting.bubble.isVisible() is True
+
+        _pointer_at(monkeypatch, middle + QPoint(4, 0))
+        QApplication.sendEvent(trigger, QEvent(QEvent.Type.Enter))
+        assert greeting.dismissed is True
+        _wait_until_faded(qtbot, greeting, trigger)
+
+        # Off the arrow, so bringing the greeting back is not dismissed at once.
+        _pointer_at(monkeypatch, QPoint(-4000, -4000))
+        greeting.show_again(trigger)
+        assert greeting.bubble.isVisible() is True
+        assert greeting.bubble._lines == GREETING_LINES
+        qtbot.mouseClick(trigger, Qt.MouseButton.LeftButton, pos=QPoint(4, 4))
+        assert greeting.dismissed is True
+        _wait_until_faded(qtbot, greeting, trigger)
+    finally:
+        greeting.shutdown()
+
+
 def test_dismiss_fades_the_warning_over_about_a_second(qapp, qtbot):
     trigger = _shown_trigger(qtbot, 640, 360)
     greeting = StartupGreeting()

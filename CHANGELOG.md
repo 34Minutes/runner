@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 - `scripts/push-latest.sh` (the **Push To LATEST release** launcher) copies the current GitHub release onto the release named LATEST: the same commit, notes, and files. It asks before replacing LATEST, leaves the version release marked Latest, and does nothing when LATEST already matches.
+- **Update Version** on the arrow's right-click menu. It compares this copy with the LATEST release. When this copy is current, a yellow bubble says so and fades when you hover or click the arrow. When it is behind, **Update Version?** installs that release and restarts.
 
 ## [2.1.1] - 2026-11-28
 

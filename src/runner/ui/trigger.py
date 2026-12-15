@@ -252,6 +252,7 @@ class TriggerWidget(QWidget):
     request_manage_containers = Signal()
     request_reset = Signal()
     request_help = Signal()
+    request_update_version = Signal()
     request_exit = Signal()
     color_scheme_selected = Signal(str)
     pin_toggled = Signal(bool)
@@ -364,6 +365,9 @@ class TriggerWidget(QWidget):
 
         self._action_help = QAction("Help", self)
         self._action_help.triggered.connect(self.request_help.emit)
+
+        self._action_update = QAction("Update Version", self)
+        self._action_update.triggered.connect(self.request_update_version.emit)
 
         self._action_exit = QAction("Exit", self)
         self._action_exit.triggered.connect(self.request_exit.emit)
@@ -493,6 +497,7 @@ class TriggerWidget(QWidget):
         menu.addMenu(scheme_menu)
 
         menu.addSeparator()
+        menu.addAction(self._action_update)
         menu.addAction(self._action_help)
         menu.addAction(self._action_exit)
 

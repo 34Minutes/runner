@@ -144,24 +144,28 @@ def _bubble_side(
     return None
 
 
-def bubble_box_size(font: QFont | None = None) -> QSize:
-    """Bubble body for the two greeting lines, without the tail."""
+def bubble_box_size(
+    font: QFont | None = None, lines: tuple[str, ...] = GREETING_LINES
+) -> QSize:
+    """Bubble body for these lines, without the tail."""
     metrics = QFontMetrics(font or QFont())
-    text_w = max(metrics.horizontalAdvance(line) for line in GREETING_LINES)
+    text_w = max(metrics.horizontalAdvance(line) for line in lines)
     line_h = metrics.height()
-    text_h = line_h * len(GREETING_LINES) + _LINE_GAP * (len(GREETING_LINES) - 1)
+    text_h = line_h * len(lines) + _LINE_GAP * (len(lines) - 1)
     return QSize(text_w + _PAD_X * 2, text_h + _PAD_Y * 2)
 
 
-def _paint_greeting_lines(painter: QPainter, box: QRect, font: QFont) -> None:
-    """Draw the two first-run lines on the bubble fill."""
+def _paint_greeting_lines(
+    painter: QPainter, box: QRect, font: QFont, lines: tuple[str, ...]
+) -> None:
+    """Draw the bubble's lines on the yellow fill."""
     painter.setFont(font)
     painter.setPen(QColor(*_GREETING_TEXT))
     metrics = QFontMetrics(font)
     line_h = metrics.height()
-    total = line_h * len(GREETING_LINES) + _LINE_GAP * (len(GREETING_LINES) - 1)
+    total = line_h * len(lines) + _LINE_GAP * (len(lines) - 1)
     y = box.top() + max(0, (box.height() - total) // 2)
-    for line in GREETING_LINES:
+    for line in lines:
         text_rect = QRect(box.left() + _PAD_X, y, box.width() - _PAD_X * 2, line_h)
         painter.drawText(
             text_rect,
@@ -200,7 +204,8 @@ class GreetingBubble(QWidget):
         self._flash_on = True
         self._opacity = 1.0
         self._on_dismiss = None
-        self._box = bubble_box_size(self.font())
+        self._lines = GREETING_LINES
+        self._box = bubble_box_size(self.font(), self._lines)
         self.setFixedSize(self._box.width() + _TAIL, self._box.height())
         self.setWindowFlags(
             Qt.WindowType.FramelessWindowHint
@@ -216,6 +221,11 @@ class GreetingBubble(QWidget):
     def set_dismiss_handler(self, handler) -> None:
         self._on_dismiss = handler
 
+    def set_lines(self, lines: tuple[str, ...]) -> None:
+        """The text drawn in the bubble. Empty falls back to the greeting."""
+        self._lines = lines or GREETING_LINES
+        self._box = bubble_box_size(self.font(), self._lines)
+
     def set_flash_on(self, flash_on: bool) -> None:
         self._flash_on = flash_on
         self.update()
@@ -228,7 +238,7 @@ class GreetingBubble(QWidget):
     def place_near(self, trigger: QWidget, avoid: list[QRect] | None = None) -> None:
         screen = trigger.screen() or QApplication.primaryScreen()
         avail = screen.availableGeometry() if screen is not None else QRect(0, 0, 1440, 900)
-        self._box = bubble_box_size(self.font())
+        self._box = bubble_box_size(self.font(), self._lines)
         rect, tail_side = greeting_bubble_rect(trigger.frameGeometry(), self._box, avail, avoid=avoid)
         self._tail_side = tail_side
         self.setFixedSize(rect.size())
@@ -262,7 +272,7 @@ class GreetingBubble(QWidget):
             painter.setBrush(fill)
             painter.drawPolygon(QPolygonF([tip, base_a, base_b]))
 
-            _paint_greeting_lines(painter, box, self.font())
+            _paint_greeting_lines(painter, box, self.font(), self._lines)
         finally:
             painter.end()
 
@@ -419,15 +429,18 @@ class StartupGreeting(QObject):
         return self._dismissed
 
     def present(self, trigger: QWidget, *, show_bubble: bool | None = None,
-                even_under_pointer: bool = False) -> None:
+                even_under_pointer: bool = False,
+                lines: tuple[str, ...] | None = None) -> None:
         """Show the hint around trigger. Does nothing after it was dismissed this launch.
 
         The bubble is shown on every launch. show_bubble False keeps the flashing
         border and leaves the bubble hidden. even_under_pointer shows it although
         the pointer is already on the arrow, for when it was asked for.
+        lines replaces the greeting text for this showing. None puts it back.
         """
         if show_bubble is not None:
             self._show_bubble = show_bubble
+        self._bubble.set_lines(GREETING_LINES if lines is None else lines)
         if self._dismissed or not isinstance(trigger, QWidget):
             return
         self._attach(trigger)
@@ -457,13 +470,19 @@ class StartupGreeting(QObject):
             self._timer.start()
 
     def show_again(self, trigger: QWidget, *, show_bubble: bool | None = None,
-                   even_under_pointer: bool = False) -> None:
+                   even_under_pointer: bool = False,
+                   lines: tuple[str, ...] | None = None) -> None:
         """Bring the hint back this launch: when its switch is turned back on,
-        or after Reset position and size."""
+        after Reset position and size, or for another message such as up to date."""
         self._fade.stop()
         self._dismissed = False
         self._bubble.set_opacity(1.0)
-        self.present(trigger, show_bubble=show_bubble, even_under_pointer=even_under_pointer)
+        self.present(
+            trigger,
+            show_bubble=show_bubble,
+            even_under_pointer=even_under_pointer,
+            lines=lines,
+        )
 
     def dismiss_for_session(self) -> None:
         """Fade the hint out, then keep it hidden until Runner is started again."""

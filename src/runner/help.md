@@ -15,6 +15,7 @@ open your launchers, and click one to start it.
 | **Schedules** | An execute group that runs by itself on the dates you set, with optional repeats. They only run while Runner is open; missed runs are skipped. Right-click → **Schedules**. |
 | **Manage Launchers…** | Edit, delete and reorder all your launchers in one window. |
 | **Look and feel** | Opacity, how fast lists fade, colour scheme (Dark, Medium, Bright), pinning the list open, and the greeting hint. All of these are in the right-click menu. |
+| **Update Version** | Right-click the arrow → **Update Version**. Compares this copy with the LATEST release. When it already matches, a yellow bubble says so and fades when you hover or click the arrow. When it is behind, **Update Version?** installs that release. |
 | **Script templates** | Ready-made build, merge, push, release and test scripts to copy into a code project (`runner template`). |
 | **Outside control** | Scripts and LLMs can add launchers and groups with `runner ctl`. They can't run anything; only you can. |
 
