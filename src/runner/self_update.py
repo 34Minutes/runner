@@ -238,13 +238,17 @@ def replace_script(
 ) -> str:
     """The helper that runs after this process has exited."""
     system = sys.platform if system is None else system
+    # Bash helpers need forward slashes. str(Path) on Windows uses backslashes,
+    # so a macOS or Linux script built in a Windows test would name the wrong file.
+    source = str(downloaded) if system == "win32" else downloaded.as_posix()
+    target = str(destination) if system == "win32" else destination.as_posix()
     if system == "darwin":
         if downloaded.suffix.lower() != ".dmg":
             raise UpdateError("The macOS download is not a disk image.")
-        return _mac_script(str(downloaded), str(destination), pid)
+        return _mac_script(source, target, pid)
     if system == "win32":
-        return _windows_script(str(downloaded), str(destination), pid)
-    return _linux_script(str(downloaded), str(destination), pid)
+        return _windows_script(source, target, pid)
+    return _linux_script(source, target, pid)
 
 
 def start_replace(
